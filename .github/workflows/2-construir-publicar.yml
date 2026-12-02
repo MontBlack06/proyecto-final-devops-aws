@@ -1,0 +1,99 @@
+# =============================================================================
+#  PIPELINE 2 - Construcción y publicación en Amazon ECR
+#  Obtiene el código, ejecuta pruebas, prepara frontend y backend, construye
+#  las imágenes Docker, las etiqueta con el commit y las publica en ECR.
+#
+#  Se ejecuta:
+#   - con cada push a main que cambie aplicacion/**
+#   - automáticamente después de un "apply" exitoso del Pipeline 1
+#   - manualmente (Run workflow)
+#  Si termina bien, dispara automáticamente el Pipeline 3.
+# =============================================================================
+name: "Pipeline 2 - Construcción y publicación (ECR)"
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "aplicacion/**"
+      - "pipelines/scripts/construir_publicar.sh"
+  workflow_run:
+    workflows: ["Pipeline 1 - Infraestructura (Terraform)"]
+    types: [completed]
+  workflow_dispatch:
+
+permissions:
+  id-token: write
+  contents: read
+
+concurrency:
+  group: construir-publicar
+  cancel-in-progress: false
+
+env:
+  AWS_REGION: us-east-1
+  PROYECTO: devops-final
+
+jobs:
+  pruebas:
+    name: Pruebas y preparación
+    # No corre si faltan las variables, ni si el Pipeline 1 falló o no fue un "apply".
+    if: >-
+      ${{ vars.AWS_ROLE_ARN != '' &&
+          (github.event_name != 'workflow_run' ||
+           (github.event.workflow_run.conclusion == 'success' &&
+            contains(github.event.workflow_run.display_title, 'apply'))) }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Obtener código
+        uses: actions/checkout@v4
+
+      - name: Instalar Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: npm
+          cache-dependency-path: aplicacion/backend/package-lock.json
+
+      - name: Backend - instalar dependencias
+        working-directory: aplicacion/backend
+        run: npm ci
+
+      - name: Backend - pruebas automáticas
+        working-directory: aplicacion/backend
+        run: npm test
+
+      - name: Frontend - revisar archivos
+        working-directory: aplicacion/frontend/public
+        run: |
+          for f in index.html app.js styles.css; do
+            test -s "$f" || { echo "::error::Falta $f"; exit 1; }
+          done
+          node --check app.js
+          echo "Frontend correcto"
+
+  construir:
+    name: Construir y publicar ${{ matrix.componente }}
+    needs: pruebas
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: true
+      matrix:
+        componente: [frontend, backend]
+    steps:
+      - name: Obtener código
+        uses: actions/checkout@v4
+
+      - name: Credenciales temporales de AWS (OIDC, sin claves)
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: Iniciar sesión en Amazon ECR
+        uses: aws-actions/amazon-ecr-login@v2
+
+      - name: Construir, etiquetar y publicar
+        env:
+          ETIQUETA: ${{ github.event.workflow_run.head_sha || github.sha }}
+        run: bash pipelines/scripts/construir_publicar.sh "${{ matrix.componente }}" "${ETIQUETA:0:7}"
