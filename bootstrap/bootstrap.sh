@@ -26,6 +26,8 @@ BUCKET="${PROYECTO}-tfstate-${CUENTA}"
 ROL="github-actions-${PROYECTO}"   # nombre fuera del patron devops-final-* para que no pueda modificarse a si mismo
 OIDC_URL="token.actions.githubusercontent.com"
 OIDC_ARN="arn:aws:iam::${CUENTA}:oidc-provider/${OIDC_URL}"
+DUENO="${REPO%%/*}"        # usuario u organizacion de GitHub
+NOMBRE_REPO="${REPO#*/}"   # nombre del repositorio
 
 echo "Cuenta: $CUENTA | Region: $REGION | Repositorio: $REPO"
 echo
@@ -61,6 +63,9 @@ fi
 # ---------------------------------------------------------------------------
 # 3. Rol para GitHub Actions
 #    Confianza: solo el repositorio indicado puede asumirlo.
+#      Se aceptan los dos formatos del "sub" de GitHub:
+#        - clasico:  repo:USUARIO/REPO:ref:refs/heads/main
+#        - con IDs inmutables: repo:USUARIO@ID/REPO@ID:ref:refs/heads/main
 #    Permisos: solo los servicios que usa el proyecto.
 # ---------------------------------------------------------------------------
 cat > confianza-github.json <<EOF
@@ -72,7 +77,10 @@ cat > confianza-github.json <<EOF
     "Action": "sts:AssumeRoleWithWebIdentity",
     "Condition": {
       "StringEquals": { "${OIDC_URL}:aud": "sts.amazonaws.com" },
-      "StringLike":   { "${OIDC_URL}:sub": "repo:${REPO}:*" }
+      "StringLike":   { "${OIDC_URL}:sub": [
+        "repo:${REPO}:*",
+        "repo:${DUENO}@*/${NOMBRE_REPO}@*:*"
+      ] }
     }
   }]
 }
@@ -134,19 +142,4 @@ else
 fi
 aws iam put-role-policy --role-name "$ROL" --policy-name permisos-pipelines \
   --policy-document file://permisos-github.json
-echo "[+] Permisos del rol aplicados"
-
-ROL_ARN="$(aws iam get-role --role-name "$ROL" --query Role.Arn --output text)"
-
-echo
-echo "=============================================================================="
-echo " LISTO. Copie estos dos valores en GitHub:"
-echo "   Repositorio > Settings > Secrets and variables > Actions > pestaña Variables"
-echo "   > New repository variable"
-echo
-echo "   Nombre: AWS_ROLE_ARN       Valor: ${ROL_ARN}"
-echo "   Nombre: TF_STATE_BUCKET    Valor: ${BUCKET}"
-echo
-echo " (No son secretos: no contienen claves. GitHub obtiene credenciales temporales"
-echo "  en cada ejecucion mediante OIDC.)"
-echo "=============================================================================="
+echo "[+] Permisos
