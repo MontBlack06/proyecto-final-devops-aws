@@ -1,0 +1,23 @@
+# Terraform
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfplan
+tfplan
+terraform.tfvars
+crash.log
+
+# Node
+node_modules/
+npm-debug.log*
+
+# Archivos generados por los pipelines
+aplicacion/frontend/public/version.json
+td-*.json
+confianza-github.json
+permisos-github.json
+
+# Nunca subir credenciales
+.env
+*.pem
+*.key

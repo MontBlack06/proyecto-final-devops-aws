@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Gestor de Tareas · DevOps AWS</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header>
+    <div class="contenedor">
+      <p class="etiqueta">Proyecto Final · Tópicos Especiales · UTP</p>
+      <h1>Gestor de Tareas</h1>
+      <p class="sub">Frontend (nginx) y backend (Node.js) desplegados en Amazon ECS Fargate</p>
+    </div>
+  </header>
+
+  <main class="contenedor">
+    <section class="estado" aria-label="Estado del sistema">
+      <div class="tarjeta">
+        <h2>Frontend</h2>
+        <p><span class="punto ok"></span> En línea</p>
+        <p class="dato">Versión: <code id="ver-front">…</code></p>
+      </div>
+      <div class="tarjeta">
+        <h2>Backend (API)</h2>
+        <p id="estado-back"><span class="punto"></span> Consultando…</p>
+        <p class="dato">Versión: <code id="ver-back">…</code></p>
+        <p class="dato">Contenedor: <code id="cont-back">…</code></p>
+      </div>
+    </section>
+
+    <section class="tareas">
+      <h2>Tareas</h2>
+      <form id="form">
+        <input id="titulo" type="text" maxlength="120" placeholder="Nueva tarea…" required>
+        <button type="submit">Agregar</button>
+      </form>
+      <p id="error" class="error" hidden></p>
+      <ul id="lista"></ul>
+    </section>
+  </main>
+
+  <footer class="contenedor">
+    Belton, Marcial · Montenegro, José · Young, Jaime — Grupo 1SF242
+  </footer>
+
+  <script src="app.js"></script>
+</body>
+</html>

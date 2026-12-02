@@ -1,0 +1,106 @@
+# =============================================================================
+#  PIPELINE 1 - Infraestructura como código (Terraform)
+#  Crea / actualiza / destruye: VPC, subredes, security groups, ECR, ECS Fargate y ALB.
+#
+#  - push a main que cambie terraform/**  -> solo "plan" (revisión, no cambia nada)
+#  - Ejecución manual (Run workflow)       -> elegir plan, apply o destroy
+#  - Si termina con "apply", dispara automáticamente el Pipeline 2.
+# =============================================================================
+name: "Pipeline 1 - Infraestructura (Terraform)"
+run-name: "Infraestructura - ${{ inputs.accion || 'plan' }}"
+
+on:
+  workflow_dispatch:
+    inputs:
+      accion:
+        description: "Acción de Terraform"
+        type: choice
+        options: [plan, apply, destroy]
+        default: plan
+  push:
+    branches: [main]
+    paths: ["terraform/**"]
+
+permissions:
+  id-token: write # necesario para obtener credenciales temporales de AWS por OIDC
+  contents: read
+
+concurrency:
+  group: terraform # nunca dos ejecuciones de Terraform a la vez sobre el mismo estado
+  cancel-in-progress: false
+
+env:
+  AWS_REGION: us-east-1
+  TF_IN_AUTOMATION: "true"
+  ACCION: ${{ inputs.accion || 'plan' }}
+
+jobs:
+  terraform:
+    name: "Terraform ${{ inputs.accion || 'plan' }}"
+    # Si aún no se configuraron las variables del repositorio, no se ejecuta.
+    if: ${{ vars.AWS_ROLE_ARN != '' && vars.TF_STATE_BUCKET != '' }}
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: terraform
+
+    steps:
+      - name: Obtener código
+        uses: actions/checkout@v4
+
+      - name: Credenciales temporales de AWS (OIDC, sin claves)
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: Instalar Terraform
+        uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: "1.10.5"
+          terraform_wrapper: false
+
+      - name: Revisar formato
+        run: terraform fmt -check -recursive || echo "::warning::Hay archivos .tf sin formato estándar (terraform fmt)"
+
+      - name: Inicializar (estado remoto en S3 con bloqueo)
+        run: |
+          terraform init -input=false \
+            -backend-config="bucket=${{ vars.TF_STATE_BUCKET }}" \
+            -backend-config="key=proyecto-final/terraform.tfstate" \
+            -backend-config="region=${AWS_REGION}" \
+            -backend-config="encrypt=true" \
+            -backend-config="use_lockfile=true"
+
+      - name: Validar
+        run: terraform validate
+
+      - name: Plan
+        run: |
+          if [ "$ACCION" = "destroy" ]; then
+            terraform plan -destroy -input=false -out=tfplan
+          else
+            terraform plan -input=false -out=tfplan
+          fi
+          {
+            echo "## Plan de Terraform ($ACCION)"
+            echo '```'
+            terraform show -no-color tfplan | grep -E '^\s*# |Plan:|No changes' | head -80
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Aplicar
+        if: ${{ env.ACCION == 'apply' || env.ACCION == 'destroy' }}
+        run: terraform apply -input=false -auto-approve tfplan
+
+      - name: Mostrar resultados
+        if: ${{ env.ACCION == 'apply' }}
+        run: |
+          terraform output
+          {
+            echo "## Infraestructura lista"
+            echo "- **URL de la aplicación:** $(terraform output -raw url_aplicacion)"
+            echo "- **Clúster ECS:** $(terraform output -raw cluster_ecs)"
+            echo ""
+            echo "El Pipeline 2 se ejecutará automáticamente para construir y publicar las imágenes."
+          } >> "$GITHUB_STEP_SUMMARY"

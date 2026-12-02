@@ -1,0 +1,67 @@
+# =============================================================================
+#  PIPELINE 3 - Despliegue en Amazon ECS (Fargate)
+#  Toma las imágenes publicadas en ECR, registra nuevas definiciones de tarea,
+#  actualiza los servicios ECS y comprueba que la aplicación responde.
+#
+#  Se ejecuta:
+#   - automáticamente cuando el Pipeline 2 termina bien
+#   - manualmente (Run workflow), opcionalmente indicando una etiqueta
+#     anterior para volver a una versión previa (rollback manual)
+# =============================================================================
+name: "Pipeline 3 - Despliegue (ECS)"
+
+on:
+  workflow_run:
+    workflows: ["Pipeline 2 - Construcción y publicación (ECR)"]
+    types: [completed]
+  workflow_dispatch:
+    inputs:
+      etiqueta:
+        description: "Etiqueta de imagen a desplegar (7 caracteres del commit). Vacío = último commit"
+        type: string
+        required: false
+
+permissions:
+  id-token: write
+  contents: read
+
+concurrency:
+  group: desplegar # un despliegue a la vez
+  cancel-in-progress: false
+
+env:
+  AWS_REGION: us-east-1
+  PROYECTO: devops-final
+
+jobs:
+  desplegar:
+    name: Desplegar en ECS
+    if: >-
+      ${{ vars.AWS_ROLE_ARN != '' &&
+          (github.event_name == 'workflow_dispatch' ||
+           github.event.workflow_run.conclusion == 'success') }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Obtener código
+        uses: actions/checkout@v4
+
+      - name: Credenciales temporales de AWS (OIDC, sin claves)
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: Elegir versión a desplegar
+        id: version
+        env:
+          ENTRADA: ${{ inputs.etiqueta }}
+          SHA_ORIGEN: ${{ github.event.workflow_run.head_sha || github.sha }}
+        run: |
+          if [ -n "$ENTRADA" ]; then ETIQUETA="$ENTRADA"; else ETIQUETA="${SHA_ORIGEN:0:7}"; fi
+          echo "etiqueta=$ETIQUETA" >> "$GITHUB_OUTPUT"
+          echo "Versión a desplegar: $ETIQUETA"
+
+      - name: Actualizar servicios ECS y verificar
+        env:
+          DISPARO: ${{ github.event_name }}
+        run: bash pipelines/scripts/desplegar.sh "${{ steps.version.outputs.etiqueta }}"

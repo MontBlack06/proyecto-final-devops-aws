@@ -1,0 +1,8 @@
+# Copie este archivo como terraform.tfvars solo si quiere cambiar los valores por defecto.
+# (terraform.tfvars está en .gitignore y no se sube al repositorio)
+
+region   = "us-east-1"
+proyecto = "devops-final"
+vpc_cidr = "10.20.0.0/16"
+cpu      = 256
+memoria  = 512

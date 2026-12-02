@@ -1,0 +1,47 @@
+:root {
+  --fondo: #f4f6f9;
+  --tarjeta: #ffffff;
+  --texto: #111111;
+  --suave: #5b6470;
+  --primario: #1f4e79;
+  --naranja: #e8892b;
+  --borde: #d9dee5;
+  --ok: #2e7d32;
+  --mal: #c62828;
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  font-size: 17px;
+  line-height: 1.5;
+  color: var(--texto);
+  background: var(--fondo);
+}
+.contenedor { max-width: 860px; margin: 0 auto; padding: 0 16px; }
+header { background: var(--primario); color: #fff; padding: 28px 0 24px; border-bottom: 5px solid var(--naranja); }
+header h1 { margin: 4px 0; font-size: 2rem; }
+.etiqueta { margin: 0; font-size: .85rem; text-transform: uppercase; letter-spacing: .06em; opacity: .85; }
+.sub { margin: 0; opacity: .9; }
+main.contenedor { padding-top: 24px; padding-bottom: 16px; }
+h2 { font-size: 1.15rem; margin: 0 0 10px; color: var(--primario); }
+.estado { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 16px; margin-bottom: 24px; }
+.tarjeta, .tareas { background: var(--tarjeta); border: 1px solid var(--borde); border-radius: 10px; padding: 18px; }
+.tarjeta p { margin: 4px 0; }
+.dato { color: var(--suave); font-size: .95rem; word-break: break-all; }
+code { font-family: ui-monospace, Consolas, monospace; color: var(--texto); }
+.punto { display: inline-block; width: 11px; height: 11px; border-radius: 50%; background: #aaa; margin-right: 6px; }
+.punto.ok { background: var(--ok); }
+.punto.mal { background: var(--mal); }
+form { display: flex; gap: 8px; margin-bottom: 12px; }
+input[type=text] { flex: 1; min-width: 0; padding: 10px 12px; font-size: 1rem; border: 1px solid var(--borde); border-radius: 8px; }
+button { padding: 10px 16px; font-size: 1rem; border: 0; border-radius: 8px; background: var(--primario); color: #fff; cursor: pointer; }
+button:hover { filter: brightness(1.1); }
+ul { list-style: none; margin: 0; padding: 0; }
+li { display: flex; align-items: center; gap: 10px; padding: 10px 4px; border-top: 1px solid var(--borde); }
+li span { flex: 1; }
+li.hecha span { text-decoration: line-through; color: var(--suave); }
+li input { width: 20px; height: 20px; }
+.borrar { background: transparent; color: var(--mal); padding: 6px 10px; }
+.error { color: var(--mal); margin: 0 0 8px; }
+footer { color: var(--suave); font-size: .9rem; padding-bottom: 32px; }
